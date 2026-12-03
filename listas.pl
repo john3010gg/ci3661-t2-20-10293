@@ -25,3 +25,20 @@ corrida(X, [Y | Ys], Acum, N, Resto) :-
 corrida(X, [Y | Ys], N, N, [Y | Ys]) :-
     X \== Y.
 
+% expandir(+Comprimida, ?Lista)
+% Lista es la lista que se obtiene al reemplazar cada par Elemento-Cantidad
+% de Comprimida por Cantidad copias de Elemento; toda Cantidad es positiva.
+expandir([], []).
+expandir([X-N | C], L) :-
+    N > 0,
+    repetir(X, N, Copias),
+    expandir(C, Resto),
+    append(Copias, Resto, L).
+
+% repetir(?X, +N, ?Copias)
+% Copias es una lista con exactamente N copias de X (N >= 0).
+repetir(_, 0, []).
+repetir(X, N, [X | Xs]) :-
+    N > 0,
+    N1 is N - 1,
+    repetir(X, N1, Xs).
