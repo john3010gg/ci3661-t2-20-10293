@@ -97,3 +97,75 @@ Mi prelacion_total es:
   la única que termina siempre en un grafo sin ciclos. Con ciclos, ninguna
   versión de prelacion_total termina en todos los casos: para eso hay que
   llevar las materias visitadas, como en cadena_segura del inciso (d).
+
+======================================================================
+Problema 2. Base de datos académica
+======================================================================
+
+2(c) ?- aplazado(kyoko).
+        true ;
+        true.
+
+Responde true dos veces. La regla es aplazado(E) :- nota(E, _, N), N < 50,
+y kyoko tiene dos notas menores que 50: nota(kyoko, ma1111, 35) y
+nota(kyoko, ci3725, 48). En el árbol de búsqueda, el objetivo
+nota(kyoko, _, N) tiene dos ramas en las que N < 50 se cumple, y Prolog
+devuelve una respuesta por cada rama exitosa, es decir, por cada prueba,
+no por cada respuesta distinta. Como la consulta no tiene variables, las
+dos respuestas se ven iguales.
+
+No es un error. En lectura declarativa aplazado(kyoko) es verdadero, y
+que se pueda demostrar de dos maneras (una por cada materia aplazada) no
+lo hace falso ni lo cambia. Las respuestas repetidas son parte de la
+lectura procedural. Quitarlas exigiría el corte o algo como setof/3, y
+los dos están prohibidos.
+
+2(e) ?- companeros(madoka, homura).
+        true ;
+        true.
+
+Tiene éxito dos veces porque madoka y homura comparten dos materias,
+ci2613 y ci3661. La regla
+    companeros(E1, E2) :- cursa(E1, M), cursa(E2, M), E1 \== E2.
+encuentra una prueba con M = ci2613 y otra con M = ci3661. Con
+M = ma1111 falla, porque homura no cursa ma1111. Es lo mismo que en
+2(c): una respuesta por cada prueba.
+
+Con E1 \== E2 al principio:
+    companeros(E1, E2) :- E1 \== E2, cursa(E1, M), cursa(E2, M).
+
+Si los dos argumentos vienen instanciados (como en companeros(madoka,
+homura) o companeros(mami, mami)), las dos versiones responden lo mismo,
+porque \== compara dos átomos.
+
+Con companeros(X, Y) cambian:
+
+  Versión con \== al final (la mía):
+    X = madoka, Y = kyoko ;
+    X = madoka, Y = homura ;
+    X = madoka, Y = sayaka ;
+    X = madoka, Y = homura ;
+    X = madoka, Y = sayaka ;
+    X = homura, Y = madoka ;
+    ...
+  Nunca aparece un estudiante emparejado consigo mismo.
+
+  Versión con \== al principio:
+    X = Y, Y = madoka ;
+    X = madoka, Y = kyoko ;
+    X = Y, Y = madoka ;
+    X = madoka, Y = homura ;
+    X = madoka, Y = sayaka ;
+    ...
+  Aparecen respuestas incorrectas como X = Y, Y = madoka.
+
+Explicación: \== no es una relación lógica. Compara los términos tal como
+están en el momento de la llamada. Al principio de la regla, X e Y son
+dos variables libres distintas, así que X \== Y se cumple sin restringir
+nada, y después cursa/2 puede ligar las dos al mismo estudiante. Al final
+de la regla, X e Y ya están ligadas a átomos, y entonces \== sí significa
+"son estudiantes distintos". Declarativamente las dos reglas parecen una
+conjunción de las mismas tres condiciones. Proceduralmente, el resultado
+depende de qué tan instanciados están los argumentos al llegar a \==. Por
+eso las comparaciones como \== tienen que ir después de los objetivos
+que ligan sus argumentos.
