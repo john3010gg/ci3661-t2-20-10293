@@ -22,8 +22,7 @@ Mi prelacion_total es:
     X = ci3725 ; X = ci4721 ; X = ma1111 ; X = ma1112 ; X = ci2525 ; ...
 
   Nunca responde false: da respuestas sin fin, repitiendo el mismo bloque
-  de 8 materias. Si se insiste mucho, el programa termina agotando la pila
-  (Stack limit exceeded).
+  de 8 materias, una y otra vez.
 
   Por qué, en el árbol de búsqueda: Prolog recorre el árbol en
   profundidad y de izquierda a derecha. En cada nodo prelacion_total(M, X)
@@ -39,7 +38,9 @@ Mi prelacion_total es:
   respuestas, nunca da ci2612, ci2613, ci3641, ci3661 ni ci3825, aunque
   ma1111 sí las prela. Por la misma razón, prelacion_total(ma1111, ci3661)
   ya no responde true: se queda dando vueltas en la rama infinita antes de
-  llegar a la rama que pasa por ci2611.
+  llegar a la rama que pasa por ci2611, y a los pocos segundos termina con
+  Stack limit exceeded (en cada vuelta queda pendiente la alternativa
+  C = ci2611, así que la pila crece sin parar).
 
 * prelacion_total(ci3661, ma1111)
 
@@ -79,9 +80,10 @@ Mi prelacion_total es:
   mismo objetivo con otra variable, y así sin fin. Ninguna llamada
   recursiva avanza por el grafo, así que el árbol tiene una rama infinita
   aunque no haya ciclo:
-    - prelacion_total(ma1111, ci3661) responde true (la respuesta aparece
-      antes de que la búsqueda entre en la rama infinita), pero al pedir
-      más con ; termina con Stack limit exceeded.
+    - prelacion_total(ma1111, ci3661) responde true ; true (las dos
+      pruebas, una por ci2613 y otra por ci3641, aparecen antes de que la
+      búsqueda entre en la rama infinita), pero al pedir una tercera con ;
+      termina con Stack limit exceeded.
     - prelacion_total(ci3661, ci3641), que antes daba false, ahora no
       termina y acaba con Stack limit exceeded: para fallar tiene que
       agotar una rama infinita.
@@ -89,7 +91,9 @@ Mi prelacion_total es:
   fallaba enseguida porque el primer objetivo era prela(ci3661, _), y
   ahora el primer objetivo es prelacion_total(C, ma1111), que con el ciclo
   tiene infinitas respuestas (C = ci4721, ci3725, ... una y otra vez), y
-  todas se rechazan después con prela(ci3661, C).
+  todas se rechazan después con prela(ci3661, C). Aquí ni siquiera se
+  agota la pila (la dejé correr dos minutos): se queda corriendo hasta que
+  la interrumpo con Ctrl-C.
 
   Conclusión: las cuatro versiones tienen la misma lectura declarativa,
   pero no se comportan igual. La versión original (caso base primero y
@@ -181,17 +185,25 @@ Problema 3. Compresión de listas
 --- comprimir/2 -------------------------------------------------------
 
 (+,+) ?- comprimir([2,0,1,0,2,9,3], [2-1,0-1,1-1,0-1,2-1,9-1,3-1]).
-      true.
+      true ;
+      false.
   La lista está instanciada, así que cada corrida/5 compara elementos
   ligados con == y \==, y cuenta con is sobre un acumulador ya conocido.
-  Sale una sola prueba, que unifica con la compresión dada.
+  Sale una sola prueba, que unifica con la compresión dada. El "; false"
+  viene de la última llamada, corrida(3, [], 1, N, R): la cláusula 1
+  tiene éxito, pero SWI-Prolog indexa por el primer argumento (X, que en
+  las tres cabezas es una variable), así que las cláusulas 2 y 3 quedan
+  como alternativas pendientes. Al pedir otra respuesta las dos fallan,
+  porque [] no unifica con [Y|Ys].
 
 (+,-) ?- comprimir([2,0,1,0,2,9,3], C).
-      C = [2-1,0-1,1-1,0-1,2-1,9-1,3-1].
-  Es el modo para el que está escrito. Con dos elementos vecinos iguales
-  solo una de las cláusulas 2 y 3 de corrida/5 se cumple (X == Y o
-  X \== Y), así que hay una sola respuesta. Con D ni siquiera queda un
-  punto de elección, porque no tiene dígitos vecinos repetidos.
+      C = [2-1,0-1,1-1,0-1,2-1,9-1,3-1] ;
+      false.
+  Es el modo para el que está escrito. Para cada par de elementos
+  vecinos solo se cumple una de las cláusulas 2 y 3 de corrida/5 (X == Y
+  o X \== Y), así que hay una sola respuesta. El "; false" final tiene la
+  misma causa que en (+,+): el punto de elección que deja
+  corrida(3, [], ...).
 
 (-,+) ?- comprimir(L, [2-1,0-1,1-1,0-1,2-1,9-1,3-1]).
       L = [2,0,1,0,2,9,3] ;
@@ -205,7 +217,7 @@ Problema 3. Compresión de listas
   distintos: comprimir(L, [a-1,a-1]) da L = [a,a], que no es correcto.
 
 (-,-) ?- comprimir(L, C).
-      L = [], C = [] ;
+      L = C, C = [] ;
       L = [_A], C = [_A-1] ;
       L = [_A,_B], C = [_A-1,_B-1] ;
       L = [_A,_B,_C], C = [_A-1,_B-1,_C-1] ;
@@ -239,7 +251,7 @@ Problema 3. Compresión de listas
   instanciación.
 
 (-,-) ?- expandir(C, L).
-      C = [], L = [] ;
+      C = L, L = [] ;
       ERROR: Arguments are not sufficiently instantiated
   La primera respuesta sale de la cláusula base. Al pedir otra se entra
   en la cláusula 2, y pasa lo mismo que en (-,+): N > 0 con N libre.
