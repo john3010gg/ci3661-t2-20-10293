@@ -1,6 +1,7 @@
 CI-3661 — Tarea 2 (Prolog) — Septiembre–Diciembre 2026
 Nombre: John Garrido
 Carnet: 20-10293
+IA= Se utilizo Gemini para verificar, investigar y corregir ciertos errores.
 
 ======================================================================
 Problema 1. Prelaciones
