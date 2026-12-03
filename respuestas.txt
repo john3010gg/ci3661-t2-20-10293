@@ -169,3 +169,106 @@ conjunción de las mismas tres condiciones. Proceduralmente, el resultado
 depende de qué tan instanciados están los argumentos al llegar a \==. Por
 eso las comparaciones como \== tienen que ir después de los objetivos
 que ligan sus argumentos.
+
+======================================================================
+Problema 3. Compresión de listas
+======================================================================
+
+3(c) Tabla de modos. Carnet 20-10293:
+    D  = [2,0,1,0,2,9,3]
+    CD = [2-1,0-1,1-1,0-1,2-1,9-1,3-1]   (la compresión de D)
+
+--- comprimir/2 -------------------------------------------------------
+
+(+,+) ?- comprimir([2,0,1,0,2,9,3], [2-1,0-1,1-1,0-1,2-1,9-1,3-1]).
+      true.
+  La lista está instanciada, así que cada corrida/5 compara elementos
+  ligados con == y \==, y cuenta con is sobre un acumulador ya conocido.
+  Sale una sola prueba, que unifica con la compresión dada.
+
+(+,-) ?- comprimir([2,0,1,0,2,9,3], C).
+      C = [2-1,0-1,1-1,0-1,2-1,9-1,3-1].
+  Es el modo para el que está escrito. Con dos elementos vecinos iguales
+  solo una de las cláusulas 2 y 3 de corrida/5 se cumple (X == Y o
+  X \== Y), así que hay una sola respuesta. Con D ni siquiera queda un
+  punto de elección, porque no tiene dígitos vecinos repetidos.
+
+(-,+) ?- comprimir(L, [2-1,0-1,1-1,0-1,2-1,9-1,3-1]).
+      L = [2,0,1,0,2,9,3] ;
+      false.
+  Funciona, pero de casualidad: todas las cantidades de CD son 1. Con L
+  libre, corrida/5 cierra cada corrida con la cláusula 3, donde X \== Y
+  se cumple porque Y todavía es una variable, y el siguiente par de CD
+  liga esa Y. Con una cantidad mayor que 1 falla: comprimir(L, [a-2]) da
+  false, porque la cláusula 2 exige X == Y con Y libre, y eso nunca se
+  cumple. Tampoco revisa que dos pares seguidos tengan elementos
+  distintos: comprimir(L, [a-1,a-1]) da L = [a,a], que no es correcto.
+
+(-,-) ?- comprimir(L, C).
+      L = [], C = [] ;
+      L = [_A], C = [_A-1] ;
+      L = [_A,_B], C = [_A-1,_B-1] ;
+      L = [_A,_B,_C], C = [_A-1,_B-1,_C-1] ;
+      ...                                   (no termina)
+  Primero la cláusula base y luego listas cada vez más largas, sin fin.
+  Como las variables nuevas son distintas entre sí, X == Y nunca se
+  cumple y X \== Y siempre: todas las cantidades salen 1. Nunca da, por
+  ejemplo, [_A,_A] con [_A-2].
+
+--- expandir/2 --------------------------------------------------------
+
+(+,+) ?- expandir([2-1,0-1,1-1,0-1,2-1,9-1,3-1], [2,0,1,0,2,9,3]).
+      true ;
+      false.
+  Cada N es conocido: N > 0 y repetir/3 trabajan con números, y append/3
+  compara con la lista dada. Queda un punto de elección en
+  repetir(_, 0, _) (la cláusula 2 también unifica con la cabeza), y al
+  probarlo N > 0 falla. Por eso sale "true ;" y luego false.
+
+(+,-) ?- expandir([2-1,0-1,1-1,0-1,2-1,9-1,3-1], L).
+      L = [2,0,1,0,2,9,3] ;
+      false.
+  Es el modo para el que está escrito. Por la misma razón que antes, el
+  false final viene del punto de elección de repetir/3.
+
+(-,+) ?- expandir(C, [2,0,1,0,2,9,3]).
+      ERROR: Arguments are not sufficiently instantiated
+  La cláusula 1 falla porque la lista no es vacía. La cláusula 2 hace
+  C = [X-N|_] y llega a N > 0 con N libre. La comparación aritmética
+  necesita sus dos lados instanciados, así que lanza un error de
+  instanciación.
+
+(-,-) ?- expandir(C, L).
+      C = [], L = [] ;
+      ERROR: Arguments are not sufficiently instantiated
+  La primera respuesta sale de la cláusula base. Al pedir otra se entra
+  en la cláusula 2, y pasa lo mismo que en (-,+): N > 0 con N libre.
+
+--- ¿Un solo predicado para (+,-) y (-,+)? ----------------------------
+
+Sí se puede, pero no con lo que usa el mío. El problema está en dos
+piezas no lógicas. (1) == y \== miran cómo está el término cuando se
+llaman, y no son una relación entre valores. Con variables libres, ==
+siempre falla y \== siempre se cumple, y por eso comprimir en modo (-,+)
+no puede alargar una corrida. (2) is y > necesitan los números ya
+calculados: corrida/5 cuenta hacia arriba desde un acumulador, y
+expandir usa N > 0 antes de conocer N.
+
+Para que un mismo predicado sirva en las dos direcciones habría que:
+  - reemplazar la cuenta con is por algo que funcione en los dos
+    sentidos, por ejemplo construir la corrida como una lista y medirla
+    con length/2 (que genera la lista si se conoce N y calcula N si se
+    conoce la lista), o contar con números de Peano (s(s(0)));
+  - reemplazar X \== Y, que asegura que la corrida es maximal, por una
+    desigualdad lógica que se pueda decidir más tarde, como dif/2 (no se
+    vio en clase 8);
+  - ordenar los objetivos para que la recursión avance sobre el argumento
+    que viene instanciado. Sin var/1 un solo orden no le sirve a los dos
+    modos: si empezamos por append/3 sobre la lista original y esa lista
+    es libre, hay infinitas maneras de partirla. Habría que ir construyendo
+    la lista y la compresión par por par, a la vez, para que cada paso esté
+    acotado por el argumento que sí se conoce.
+Con esos cambios comprimir/2 serviría también como expandir/2 (en modo
+(-,+) daría la única lista cuya compresión es la dada). Así como está,
+cada predicado funciona bien en un solo sentido: comprimir en (+,-) y
+expandir en (+,-).
