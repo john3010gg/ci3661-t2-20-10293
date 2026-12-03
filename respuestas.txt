@@ -1,0 +1,99 @@
+CI-3661 — Tarea 2 (Prolog) — Septiembre–Diciembre 2026
+Nombre: John Garrido
+Carnet: 20-10293
+
+======================================================================
+Problema 1. Prelaciones
+======================================================================
+
+1(c) Con el hecho erróneo prela(ci4721, ma1111) agregado al final.
+
+El hecho cierra el ciclo
+    ma1111 -> ci2525 -> ci2526 -> ci2527 -> ci3725 -> ci4721 -> ma1111
+(y también ma1111 -> ci2525 -> ci2611 -> ci2612 -> ci3641 -> ci3725 -> ...).
+
+Mi prelacion_total es:
+    prelacion_total(A, B) :- prela(A, B).                         % (1)
+    prelacion_total(A, B) :- prela(A, C), prelacion_total(C, B).  % (2)
+
+* prelacion_total(ma1111, X) pidiendo todas las respuestas con ;
+
+    X = ma1112 ; X = ci2525 ; X = ci2526 ; X = ci2611 ; X = ci2527 ;
+    X = ci3725 ; X = ci4721 ; X = ma1111 ; X = ma1112 ; X = ci2525 ; ...
+
+  Nunca responde false: da respuestas sin fin, repitiendo el mismo bloque
+  de 8 materias. Si se insiste mucho, el programa termina agotando la pila
+  (Stack limit exceeded).
+
+  Por qué, en el árbol de búsqueda: Prolog recorre el árbol en
+  profundidad y de izquierda a derecha. En cada nodo prelacion_total(M, X)
+  primero da las respuestas de la cláusula (1), que son los sucesores
+  directos de M, y después baja por la cláusula (2) con el primer sucesor
+  C. Desde ma1111 la primera rama de (2) que no falla es C = ci2525, luego
+  C = ci2526, ci2527, ci3725, ci4721 y otra vez ma1111. Así se llega a un
+  nodo prelacion_total(ma1111, X) idéntico a la raíz, y debajo de él está
+  otra vez el mismo subárbol. La rama más a la izquierda es infinita, y
+  como Prolog no deja una rama hasta terminarla, nunca vuelve atrás para
+  probar las alternativas que quedaron pendientes a la derecha (por
+  ejemplo C = ci2611 en el nodo de ci2525). Por eso, además de repetir
+  respuestas, nunca da ci2612, ci2613, ci3641, ci3661 ni ci3825, aunque
+  ma1111 sí las prela. Por la misma razón, prelacion_total(ma1111, ci3661)
+  ya no responde true: se queda dando vueltas en la rama infinita antes de
+  llegar a la rama que pasa por ci2611.
+
+* prelacion_total(ci3661, ma1111)
+
+    false.
+
+  Responde false de inmediato. ci3661 no prela a ninguna materia, así que
+  el objetivo prela(ci3661, _) falla tanto en la cláusula (1) como en la
+  (2): el árbol tiene una raíz con dos hijos que fallan y nada más. El
+  ciclo existe en la base de datos pero no se puede llegar a él desde
+  ci3661, así que no afecta esta consulta. Un ciclo solo molesta si la
+  búsqueda puede alcanzarlo.
+
+* Invertir el orden de las dos cláusulas:
+      prelacion_total(A, B) :- prela(A, C), prelacion_total(C, B).
+      prelacion_total(A, B) :- prela(A, B).
+
+  Sin ciclo, las soluciones son las mismas (la lectura declarativa no
+  cambia, porque una disyunción no depende del orden). Lo que cambia es el
+  orden: primero salen las materias más lejanas de la rama izquierda (por
+  ejemplo, prelacion_total(ma1111, X) da primero X = ci4721) y al final los
+  sucesores directos.
+
+  Con el ciclo es peor: prelacion_total(ma1111, X) no da ni una respuesta y
+  termina con Stack limit exceeded. Las respuestas solo salen de la
+  cláusula no recursiva, y ahora esa cláusula se prueba en un nodo cuando
+  ya se agotó la recursiva. La primera rama recursiva es la del ciclo,
+  que es infinita, así que nunca se agota y nunca se llega a una hoja de
+  éxito. prelacion_total(ci3661, ma1111) sigue dando false por la misma
+  razón que antes: prela(ci3661, _) falla en las dos cláusulas.
+
+* Invertir el orden de los objetivos de la cláusula recursiva:
+      prelacion_total(A, B) :- prelacion_total(C, B), prela(A, C).
+
+  Esto es recursión por la izquierda: la llamada recursiva va con C libre,
+  es decir, es "todas las materias que prelan a B", y para resolverla la
+  cláusula recursiva vuelve a llamar a prelacion_total(C', B), que es el
+  mismo objetivo con otra variable, y así sin fin. Ninguna llamada
+  recursiva avanza por el grafo, así que el árbol tiene una rama infinita
+  aunque no haya ciclo:
+    - prelacion_total(ma1111, ci3661) responde true (la respuesta aparece
+      antes de que la búsqueda entre en la rama infinita), pero al pedir
+      más con ; termina con Stack limit exceeded.
+    - prelacion_total(ci3661, ci3641), que antes daba false, ahora no
+      termina y acaba con Stack limit exceeded: para fallar tiene que
+      agotar una rama infinita.
+  Con el ciclo, prelacion_total(ci3661, ma1111) tampoco termina: antes
+  fallaba enseguida porque el primer objetivo era prela(ci3661, _), y
+  ahora el primer objetivo es prelacion_total(C, ma1111), que con el ciclo
+  tiene infinitas respuestas (C = ci4721, ci3725, ... una y otra vez), y
+  todas se rechazan después con prela(ci3661, C).
+
+  Conclusión: las cuatro versiones tienen la misma lectura declarativa,
+  pero no se comportan igual. La versión original (caso base primero y
+  recursión al final, después de un prela/2 que avanza por el grafo) es
+  la única que termina siempre en un grafo sin ciclos. Con ciclos, ninguna
+  versión de prelacion_total termina en todos los casos: para eso hay que
+  llevar las materias visitadas, como en cadena_segura del inciso (d).
